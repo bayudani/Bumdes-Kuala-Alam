@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mode AR BumDes</title>
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.2/dist/mindar-image-aframe.prod.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Poppins', sans-serif; }
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; }
+        .back-btn { pointer-events: auto; position: absolute; top: 20px; left: 20px; background: white; border: none; padding: 10px 20px; border-radius: 30px; font-weight: bold; box-shadow: 0 2px 10px rgba(0,0,0,0.2); cursor: pointer; }
+        .scan-guide { position: absolute; bottom: 50px; width: 100%; text-align: center; color: white; text-shadow: 1px 1px 2px black; font-weight: bold; display: none; }
+
+        #start-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(37, 99, 235, 1);
+            z-index: 999;
+            display: flex; justify-content: center; align-items: center; flex-direction: column;
+            color: white; text-align: center; padding: 20px;
+        }
+        
+        .btn-start {
+            background: white; color: #2563EB; border: none; 
+            padding: 15px 40px; border-radius: 50px; 
+            font-size: 18px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: transform 0.1s;
+            margin-top: 20px;
+        }
+        .btn-start:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <h1 style="margin: 0; font-size: 24px;">Siap Scan Produk?</h1>
+        <p style="font-size: 14px; opacity: 0.8; margin-top: 5px; max-width: 80%;">
+            Pastikan link pakai <b>HTTPS</b> & buka di <b>Chrome/Safari</b> (Bukan browser WA/IG). 
+        </p>
+        <button class="btn-start" onclick="startAR()">Mulai Kamera</button>
+    </div>
+
+    <div id="ui-layer">
+        <button class="back-btn" onclick="window.location.href='index.html'">Kembali</button>
+        <div id="guide-text" class="scan-guide">Arahkan kamera ke bungkus produk<br><small>(Cubit buat Zoom, Geser buat Muter)</small></div>
+    </div>
+
+    <a-scene mindar-image="imageTargetSrc: ./targets.mind; filterMinCF:0.0001; filterBeta: 0.001; uiLoading:no; uiScanning:no; autoStart: false;" 
+             color-space="sRGB" 
+             renderer="colorManagement: true, physicallyCorrectLights" 
+             vr-mode-ui="enabled: false" 
+             device-orientation-permission-ui="enabled: false"
+             gesture-detector>
+
+        <a-assets>
+            <a-asset-item id="model-nanas" src="./assets/stik nans.glb"></a-asset-item>
+            <a-asset-item id="model-ikan" src="./assets/stikkan.glb"></a-asset-item>
+            <a-asset-item id="model-bandrek" src="./assets/bandrek.glb"></a-asset-item>
+            <a-asset-item id="model-terasi" src="./assets/terasiC.glb"></a-asset-item>
+        </a-assets>
+
+        <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+        <a-entity mindar-image-target="targetIndex: 0">
+            <a-entity id="ar-content-1" gltf-model="#model-nanas" rotation="0 0 0" position="0 0 0" scale="1. 2 1.2 1. 2" visible="false" class="clickable" gesture-handler></a-entity>
+        </a-entity>
+
+        <a-entity mindar-image-target="targetIndex: 1">
+            <a-entity id="ar-content-2" gltf-model="#model-ikan" rotation="0 0 0" position="0 0 0" scale="1.2 1.2 1.2" visible="false" class="clickable" gesture-handler></a-entity>
+        </a-entity>
+
+        <a-entity mindar-image-target="targetIndex: 2">
+            <a-entity id="ar-content-3" gltf-model="#model-bandrek" rotation="0 0 0" position="0 0 0" scale="1.2 1.2 1.2" visible="false" class="clickable" gesture-handler></a-entity>
+        </a-entity>
+
+        <a-entity mindar-image-target="targetIndex: 3">
+            <a-entity id="ar-content-4" gltf-model="#model-terasi" rotation="0 0 0" position="0 0 0" scale="1.2 1.2 1.2" visible="false" class="clickable" gesture-handler></a-entity>
+        </a-entity>
+
+    </a-scene>
+
+    <script>
+        function startAR() {
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+                alert("Wajib HTTPS bro!  Redirecting.. .");
+                location.href = 'https:' + window. location.href.substring(window. location.protocol.length);
+                return;
+            }
+
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('guide-text').style.display = 'block';
+
+            const sceneEl = document.querySelector('a-scene');
+            const arSystem = sceneEl.systems["mindar-image-system"];
+            arSystem.start(); 
+        }
+
+        const sceneEl = document.querySelector('a-scene');
+        sceneEl.addEventListener("arError", function(event) {
+            console.error("AR Error (MindAR):", event);
+            alert("Gagal akses kamera!  Cek Site Settings browser kamu dan pastikan Camera: Allow.");
+            document.getElementById('start-screen').style.display = 'flex';
+        });
+
+        // --- GESTURE DETECTOR ---
+        AFRAME.registerComponent("gesture-detector", {
+            init: function() {
+                this.startTouch = null;
+                this. lastTouch = null;
+                this.currentGesture = null;
+                this.lockThreshold = 15;
+                this.startSpread = 0;
+
+                this.onTouchStart = this.onTouchStart.bind(this);
+                this.onTouchMove = this.onTouchMove.bind(this);
+                this.onTouchEnd = this.onTouchEnd.bind(this);
+
+                this.el.addEventListener("touchstart", this.onTouchStart);
+                this.el.addEventListener("touchmove", this.onTouchMove);
+                this. el.addEventListener("touchend", this.onTouchEnd);
+            },
+
+            onTouchStart: function(event) {
+                if (event.touches.length === 1) {
+                    this. startTouch = {
+                        x: event.touches[0]. clientX,
+                        y: event.touches[0].clientY
+                    };
+                    this.lastTouch = {
+                        x: event.touches[0].clientX,
+                        y: event.touches[0].clientY
+                    };
+                    this.currentGesture = null;
+                } else if (event.touches.length === 2) {
+                    this.startSpread = this.getSpread(event.touches);
+                    this.currentGesture = 'pinch';
+                }
+            },
+
+            onTouchMove: function(event) {
+                if (event.touches.length === 1 && this.startTouch) {
+                    var currentX = event.touches[0].clientX;
+                    var currentY = event.touches[0].clientY;
+                    
+                    var deltaX = currentX - this.lastTouch.x;
+                    var deltaY = currentY - this.lastTouch.y;
+                    var totalDeltaX = Math.abs(currentX - this.startTouch. x);
+                    var totalDeltaY = Math.abs(currentY - this.startTouch.y);
+
+                    // Lock arah gesture di awal
+                    if (! this.currentGesture) {
+                        if (totalDeltaX > this.lockThreshold || totalDeltaY > this.lockThreshold) {
+                            this.currentGesture = totalDeltaX > totalDeltaY ? 'horizontal' : 'vertical';
+                        }
+                    }
+
+                    // Emit event sesuai arah yang di-lock
+                    if (this.currentGesture === 'horizontal') {
+                        this.el.emit("rotateY", { delta: deltaX });
+                    } else if (this.currentGesture === 'vertical') {
+                        this.el.emit("rotateX", { delta: deltaY });
+                    }
+
+                    this.lastTouch. x = currentX;
+                    this.lastTouch.y = currentY;
+
+                } else if (event.touches.length === 2 && this.currentGesture === 'pinch') {
+                    var currentSpread = this.getSpread(event.touches);
+                    var spreadChange = currentSpread - this. startSpread;
+                    this.el.emit("pinchZoom", { spreadChange: spreadChange });
+                    this.startSpread = currentSpread;
+                }
+            },
+
+            onTouchEnd: function(event) {
+                if (event.touches.length === 0) {
+                    this.startTouch = null;
+                    this.currentGesture = null;
+                    this.el.emit("gestureEnd");
+                }
+            },
+
+            getSpread: function(touches) {
+                var dx = touches[0].clientX - touches[1].clientX;
+                var dy = touches[0]. clientY - touches[1].clientY;
+                return Math.sqrt(dx * dx + dy * dy);
+            }
+        });
+
+        // --- GESTURE HANDLER (Rotasi smooth) ---
+        AFRAME. registerComponent("gesture-handler", {
+            schema: {
+                enabled: { default: true },
+                rotationSpeed: { default: 0.4 },
+                damping: { default: 0.93 },
+                minScale: { default: 0.3 },
+                maxScale: { default: 8 }
+            },
+
+            init: function() {
+                this.velocityY = 0;
+                this.velocityX = 0;
+                this.isDragging = false;
+                this.initialScale = this.el.object3D.scale.clone();
+                this.scaleFactor = 1;
+
+                this.onRotateY = this.onRotateY.bind(this);
+                this.onRotateX = this.onRotateX.bind(this);
+                this.onPinchZoom = this.onPinchZoom.bind(this);
+                this.onGestureEnd = this.onGestureEnd.bind(this);
+
+                this.el.sceneEl.addEventListener("rotateY", this.onRotateY);
+                this.el. sceneEl.addEventListener("rotateX", this.onRotateX);
+                this.el.sceneEl.addEventListener("pinchZoom", this.onPinchZoom);
+                this.el.sceneEl.addEventListener("gestureEnd", this.onGestureEnd);
+            },
+
+            onRotateY: function(event) {
+                if (!this. el.getAttribute('visible')) return;
+                this.isDragging = true;
+                this.velocityY = event.detail.delta * this.data.rotationSpeed;
+                this.el.object3D. rotation.y += this.velocityY * 0.01;
+            },
+
+            onRotateX: function(event) {
+                if (!this.el.getAttribute('visible')) return;
+                this.isDragging = true;
+                this.velocityX = event.detail.delta * this.data.rotationSpeed;
+                this.el.object3D.rotation.x += this.velocityX * 0.01;
+            },
+
+            onPinchZoom: function(event) {
+                if (!this.el.getAttribute('visible')) return;
+                
+                this.scaleFactor *= 1 + event.detail.spreadChange / 500;
+                this.scaleFactor = Math.min(Math.max(this.scaleFactor, this.data.minScale), this.data.maxScale);
+                
+                this.el.object3D.scale.x = this.scaleFactor * this.initialScale.x;
+                this. el.object3D.scale. y = this.scaleFactor * this.initialScale.y;
+                this.el.object3D. scale.z = this.scaleFactor * this.initialScale.z;
+            },
+
+            onGestureEnd: function() {
+                this.isDragging = false;
+            },
+
+            tick: function() {
+                if (! this.el.getAttribute('visible')) return;
+                if (this.isDragging) return;
+
+                var damping = this.data.damping;
+                var minVelocity = 0.001;
+
+                if (Math.abs(this.velocityY) > minVelocity) {
+                    this.el.object3D.rotation.y += this. velocityY * 0.01;
+                    this.velocityY *= damping;
+                } else {
+                    this.velocityY = 0;
+                }
+
+                if (Math.abs(this.velocityX) > minVelocity) {
+                    this.el.object3D.rotation.x += this. velocityX * 0.01;
+                    this.velocityX *= damping;
+                } else {
+                    this.velocityX = 0;
+                }
+            }
+        });
+
+        // --- LOGIC PEMILIHAN PRODUK ---
+        var urlParams = new URLSearchParams(window.location.search);
+        var productId = urlParams.get('id');
+
+        if(productId) {
+            var contentId = 'ar-content-' + productId;
+            var entity = document.getElementById(contentId);
+            
+            if(entity) {
+                entity.setAttribute('visible', 'true');
+                console.log("Menampilkan AR untuk ID:", productId);
+            } else {
+                console.warn("Model 3D belum disiapkan untuk ID:", productId);
+                alert("Model 3D untuk produk ini belum tersedia/salah ID.");
+            }
+        }
+    </script>
+</body>
+</html>
